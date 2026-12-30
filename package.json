@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "node --experimental-strip-types server/index.ts",
     "dev": "npm run build && npm start",
-    "test": "node --test tests/integration.test.mjs",
+    "test": "node --test tests/integration.test.mjs tests/workflow.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
