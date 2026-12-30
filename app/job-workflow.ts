@@ -51,3 +51,28 @@ export function sortJobs<T extends Job>(jobs:T[],sort:Sort):T[] {
     return recency(a,b)
   })
 }
+
+export type FollowUpAction = {type:'done'} | {type:'snooze'; days:3|7} | {type:'reschedule'; date:string} | {type:'restore'}
+export function followUpPatch<T extends Job>(a:T, action:FollowUpAction, date=today()):T {
+  if(action.type==='done'){
+    if(!a.followUp)return a
+    return {...a,followUp:'',lastFollowUpDate:a.followUp,lastFollowUpCompletedAt:date,
+      ...(a.nextAction==='Follow up on your application'?{nextAction:'Await employer response'}:{})}
+  }
+  if(action.type==='restore'){
+    if(a.followUp||!a.lastFollowUpDate)return a
+    return {...a,followUp:a.lastFollowUpDate,lastFollowUpDate:'',lastFollowUpCompletedAt:'',
+      ...(a.nextAction==='Await employer response'?{nextAction:'Follow up on your application'}:{})}
+  }
+  const nextDate=action.type==='snooze'?afterDays(a.followUp&&a.followUp>date?a.followUp:date,action.days):action.date
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(nextDate)||!Number.isFinite(Date.parse(nextDate))||new Date(nextDate).toISOString().slice(0,10)!==nextDate)throw new Error('Choose a valid date')
+  return {...a,followUp:nextDate}
+}
+export function followUpGroups<T extends Job>(jobs:T[],date=today()) {
+  const scheduled=jobs.filter(a=>a.followUp&&!['Rejected','Offer'].includes(a.status)).sort((a,b)=>a.followUp.localeCompare(b.followUp))
+  return {due:scheduled.filter(a=>a.followUp<=date),upcoming:scheduled.filter(a=>a.followUp>date),
+    completed:jobs.filter(a=>a.lastFollowUpCompletedAt&&!a.followUp).sort((a,b)=>b.lastFollowUpCompletedAt.localeCompare(a.lastFollowUpCompletedAt))}
+}
+export function matchesDetails(a:Job,workMode:string,authorization:string){
+  return (workMode==='All arrangements'||(a.workMode||'Unconfirmed')===workMode)&&(authorization==='All eligibility'||(a.authorization||'Unconfirmed')===authorization)
+}
