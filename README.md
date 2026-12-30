@@ -2,6 +2,15 @@
 
 A responsive, multi-user job search workspace with a dashboard, Kanban pipeline, follow-ups, compensation and sponsorship notes, reusable application materials, fit tags, and opportunity comparison. Includes a tool endpoint for a compatible GPT/MCP assistant to import jobs as **To apply**.
 
+## Daily workflow
+
+- **Today** is the focused dashboard: high-fit applications and upcoming follow-ups.
+- **Jobs** is the searchable, sortable list. Use the work-arrangement and eligibility filters to narrow the results; open any role to review its details in a read-only drawer before editing.
+- **Pipeline** preserves the drag-and-drop desktop board and offers selectable stage tabs on smaller screens.
+- **Tasks** includes due, upcoming and recently completed follow-ups. Complete a reminder, postpone by three or seven days, choose a new date, or restore the most recently completed reminder. This does not contact employers or submit applications.
+
+The latest completed follow-up date and previous due date are optional per-record JSON fields; existing records and the assistant import contract are unchanged. The mobile navigation exposes Today, Jobs, Pipeline, Tasks and More.
+
 ## Maintainer handover
 
 See [AGENTS.md](AGENTS.md) for the architecture, coding-agent instructions, security invariants, testing checklist, deployment history and suggested improvements.
