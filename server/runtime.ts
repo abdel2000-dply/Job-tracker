@@ -11,7 +11,7 @@ const schema = [
  'CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS file_parts (file_key TEXT NOT NULL, part INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY(file_key, part))'
 ];
-const remote = process.env.STORAGE_BACKEND === 'turso' || !!process.env.TURSO_DATABASE_URL || !!process.env.TURSO_AUTH_TOKEN;
+const remote = process.env.VERCEL === '1' || process.env.STORAGE_BACKEND === 'turso' || !!process.env.TURSO_DATABASE_URL || !!process.env.TURSO_AUTH_TOKEN;
 const token = process.env.TURSO_AUTH_TOKEN;
 let endpoint: URL|undefined;
 let local: DatabaseSync|undefined;

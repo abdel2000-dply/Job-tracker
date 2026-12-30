@@ -1,11 +1,8 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { context } from './runtime.ts';
-import { authenticate, auth, json } from './auth.ts';
-import * as records from '../app/api/records/route.ts';
-import * as files from '../app/api/files/route.ts';
-import * as mcp from '../app/mcp/route.ts';
+import { dispatch } from './dispatch.ts';
+import { json } from './auth.ts';
 const port=Number(process.env.PORT||3000);
 const origin=new URL(process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||`http://localhost:${port}`);
 if(process.env.NODE_ENV==='production'&&origin.protocol!=='https:')throw Error('Set PUBLIC_URL to your public HTTPS origin.');
@@ -21,15 +18,7 @@ const server=createServer(async (incoming,out)=>{
    const max=path==='/api/files'?11*1024*1024:400000;const chunks:Buffer[]=[];let size=0;
    if(!['GET','HEAD'].includes(method)){for await(const chunk of incoming){size+=chunk.length;if(size>max){out.writeHead(413).end('Request too large');return;}chunks.push(chunk);}}
    const request=new Request(url,{method,headers,...(!['GET','HEAD'].includes(method)?{body:Buffer.concat(chunks)}:{})});
-   const user=await authenticate(request,path==='/mcp');
-   response=await context.run(user,async()=>{
-    if(path.startsWith('/api/auth/'))return auth(request,path,incoming.socket.remoteAddress||'unknown',origin.protocol==='https:',user);
-    if(path!=='/mcp'&&!user)return json({error:'Sign in required'},401);
-    if(!['GET','HEAD'].includes(method)&&path!=='/mcp'&&headers.get('origin')!==origin.origin)return json({error:'Invalid origin'},403);
-    if(path==='/mcp'&&headers.has('origin')&&headers.get('origin')!==origin.origin)return json({error:'Invalid origin'},403);
-    const route:any=path==='/api/records'?records:path==='/api/files'?files:path==='/mcp'?mcp:null;
-    return route?.[method]?route[method](request):json({error:'Not found'},404);
-   });
+   response=await dispatch(request,origin,incoming.socket.remoteAddress||'unknown');
   } else if(['GET','HEAD'].includes(method)){
    const candidate=resolve(root,'.'+decodeURIComponent(path));if(candidate!==root&&!candidate.startsWith(root+sep)){out.writeHead(403).end();return;}
    let file=candidate;try{if(!(await stat(file)).isFile())file=resolve(root,'index.html')}catch{file=resolve(root,'index.html')}

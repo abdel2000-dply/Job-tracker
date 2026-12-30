@@ -29,6 +29,17 @@ The default `render.yaml` uses a free Render web service and a free [Turso Cloud
 
 The app also supports local SQLite by default for development. If an explicitly configured Turso backend is missing credentials or fails initialization, it fails to start rather than silently saving to temporary storage. Uploaded documents are stored in bounded chunks in Turso (up to 10 MiB per document).
 
+### Alternative free option: Vercel Hobby + Turso
+
+If Render requests billing details even on the free plan, the same project can be hosted on Vercel Hobby for personal, non-commercial use within its free allowances.
+
+1. Import this GitHub repository into [Vercel](https://vercel.com/new). Select the **Hobby** plan, not a paid plan.
+2. Keep Vite as the framework preset, `npm run build` as the build command and `dist` as the output directory. The committed `vercel.json` configures the serverless API and MCP routes.
+3. Add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `STORAGE_BACKEND=turso` as server-side environment variables for Production in the project settings. Never prefix the token with VITE_. Set Node.js to 24.x. Do not share the token.
+4. Deploy. Use your Vercel URL for login and `/mcp`. Files on Vercel are limited to 4 MiB each due to function request limits. Local and Render deployments retain the 10 MiB limit.
+
+The serverless handler has been exercised locally with a simulated Turso service. Actual deployment must be verified using a live cloud database.
+
 ### Optional paid persistent-disk deployment
 
 `render.paid.yaml` is retained as an alternative for a paid Render service with a persistent disk. Use it only if you intentionally choose the paid plan. Keep `/var/data` mounted, back up your data, and run one instance. Changing the storage backend does not migrate existing data automatically.
