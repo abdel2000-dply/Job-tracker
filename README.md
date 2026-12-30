@@ -2,6 +2,12 @@
 
 A responsive, multi-user job search workspace with a dashboard, Kanban pipeline, follow-ups, compensation and sponsorship notes, reusable application materials, fit tags, and opportunity comparison. Includes a tool endpoint for a compatible GPT/MCP assistant to import jobs as **To apply**.
 
+## Maintainer handover
+
+See [AGENTS.md](AGENTS.md) for the architecture, coding-agent instructions, security invariants, testing checklist, deployment history and suggested improvements.
+
+Live app: https://job-tracker-delta-tawny.vercel.app/ (Vercel Hobby + Turso). GitHub automatic deploy was not connected at initial handover; verify the deployed revision after code changes.
+
 ## Run locally
 
 Node.js 24 or later is required (built-in SQLite and TypeScript stripping).
@@ -38,7 +44,7 @@ If Render requests billing details even on the free plan, the same project can b
 3. Add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `STORAGE_BACKEND=turso` as server-side environment variables for Production in the project settings. Never prefix the token with VITE_. Set Node.js to 24.x. Do not share the token.
 4. Deploy. Use your Vercel URL for login and `/mcp`. Files on Vercel are limited to 4 MiB each due to function request limits. Local and Render deployments retain the 10 MiB limit.
 
-The serverless handler has been exercised locally with a simulated Turso service. Actual deployment must be verified using a live cloud database.
+The serverless handler has been exercised locally with a simulated Turso service. The initial live Turso/Vercel deployment was also verified on 2026-12-30 for health, registration, login, persistence and separate user workspaces. Repeat relevant checks after code or environment changes. See AGENTS.md for token rotation and deployment notes.
 
 ### Optional paid persistent-disk deployment
 
@@ -71,6 +77,6 @@ npm run build
 npm test
 ```
 
-Tests launch the actual server against a temporary SQLite database and a local mock of the Turso HTTP API, and test sign-up, login, logout, user isolation, file access, persistence across restart, and assistant token access. A live Turso deployment requires a real database and must be verified after configuration. Production data, CVs, live application records, and Site credentials are excluded. The independent deployment starts with an empty database.
+Tests launch the actual server against a temporary SQLite database and a local mock of the Turso HTTP API, and test sign-up, login, logout, user isolation, file access, persistence across restart, and assistant token access. A live Turso deployment requires a real database; repeat smoke tests after configuration or deployment changes. The initial live deployment passed the checks described above. Production data, CVs, live application records, and Site credentials are excluded. The independent deployment starts with an empty database.
 
 Built with React, TypeScript, Vite, Node.js, SQLite, and Zod. The frontend is a standalone adaptation of the original Next Role Sites application.
