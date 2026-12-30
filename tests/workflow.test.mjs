@@ -30,3 +30,28 @@ test('sort and compensation ranges remain visible without numeric amount',()=>{
   assert.equal(listingUrl('javascript:alert(1)'),'')
   assert.equal(listingUrl('https://example.org/job'),'https://example.org/job')
 })
+
+test('follow-ups can be completed, postponed, rescheduled and restored without losing job details', async()=>{
+  const {followUpPatch,followUpGroups}=await import('../app/job-workflow.ts')
+  const a={...job,status:'Applied',followUp:'2026-12-28',nextAction:'Follow up on your application'}
+  const done=followUpPatch(a,{type:'done'},'2026-12-30')
+  assert.equal(done.followUp,'')
+  assert.equal(done.lastFollowUpDate,'2026-12-28')
+  assert.equal(done.lastFollowUpCompletedAt,'2026-12-30')
+  assert.equal(done.notes,job.notes)
+  assert.equal(done.status,'Applied')
+  assert.equal(done.nextAction,'Await employer response')
+  assert.equal(followUpPatch(done,{type:'restore'},'2026-12-30').followUp,'2026-12-28')
+  assert.equal(followUpPatch(a,{type:'snooze',days:3},'2026-12-30').followUp,'2027-01-02')
+  assert.equal(followUpPatch({...a,followUp:'2027-01-10'},{type:'snooze',days:7},'2026-12-30').followUp,'2027-01-17')
+  assert.equal(followUpPatch(a,{type:'reschedule',date:'2027-01-09'}).followUp,'2027-01-09')
+  assert.throws(()=>followUpPatch(a,{type:'reschedule',date:'2027-02-30'}))
+  const g=followUpGroups([a,done,{...a,id:'future',followUp:'2027-01-03'},{...a,id:'rejected',status:'Rejected'}],'2026-12-30')
+  assert.equal(g.due.length,1);assert.equal(g.upcoming.length,1);assert.equal(g.completed.length,1)
+})
+test('exact work arrangement and eligibility filters never infer authorization',async()=>{
+  const {matchesDetails}=await import('../app/job-workflow.ts')
+  assert.equal(matchesDetails(job,'Remote','Unconfirmed'),true)
+  assert.equal(matchesDetails(job,'Remote','Sponsorship offered'),false)
+  assert.equal(matchesDetails({...job,authorization:'Sponsorship offered'},'Remote','Sponsorship offered'),true)
+})
