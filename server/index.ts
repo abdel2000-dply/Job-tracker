@@ -21,7 +21,7 @@ const server=createServer(async (incoming,out)=>{
    const max=path==='/api/files'?11*1024*1024:400000;const chunks:Buffer[]=[];let size=0;
    if(!['GET','HEAD'].includes(method)){for await(const chunk of incoming){size+=chunk.length;if(size>max){out.writeHead(413).end('Request too large');return;}chunks.push(chunk);}}
    const request=new Request(url,{method,headers,...(!['GET','HEAD'].includes(method)?{body:Buffer.concat(chunks)}:{})});
-   const user=authenticate(request,path==='/mcp');
+   const user=await authenticate(request,path==='/mcp');
    response=await context.run(user,async()=>{
     if(path.startsWith('/api/auth/'))return auth(request,path,incoming.socket.remoteAddress||'unknown',origin.protocol==='https:',user);
     if(path!=='/mcp'&&!user)return json({error:'Sign in required'},401);

@@ -2,20 +2,20 @@ services:
   - type: web
     name: next-role-job-tracker
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /health
-    disk:
-      name: tracker-data
-      mountPath: /var/data
-      sizeGB: 5
     envVars:
       - key: NODE_VERSION
-        value: 24
+        value: "24"
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /var/data
+      - key: STORAGE_BACKEND
+        value: turso
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: ALLOW_SIGNUP
-        value: true
+        value: "true"

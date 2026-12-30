@@ -16,12 +16,22 @@ Open http://localhost:3000 and create an account. Each user has their own worksp
 
 ## Hosting on Render
 
-Deploy the GitHub repository using [Render Blueprints](https://dashboard.render.com/blueprints) or create a Node web service. The included `render.yaml` configures the build, start, health check, and a persistent disk. The default blueprint uses a paid Starter service and 5 GB disk; review the cost before deploying. A free ephemeral filesystem is not appropriate for this app's saved accounts, jobs or uploaded files.
+### Free option: Render + Turso
 
-1. Connect the repository and choose `main`.
-2. Create a Blueprint using `render.yaml` and review the service plan and storage allocation.
-3. Once deployed, open the assigned HTTPS URL. Render supplies `RENDER_EXTERNAL_URL` automatically. Sign up with your own account, and have another user register with a different email to check isolation.
-4. Keep `/var/data` mounted to preserve SQLite and uploads. Back up the database and files regularly. Use one instance; this storage design is not intended for horizontal scaling. Set `ALLOW_SIGNUP=false` to close registration when desired.
+The default `render.yaml` uses a free Render web service and a free [Turso Cloud](https://turso.tech/) database. Accounts, sessions, jobs and uploaded documents are stored in Turso, not in Render's temporary filesystem. No disk or paid database is provisioned.
+
+1. Create a free Turso account at https://turso.tech/ and create a database named `job-tracker`.
+2. Copy its database URL and create a database-specific read/write authentication token. In the Turso CLI, these are `turso db show job-tracker --url` and `turso db tokens create job-tracker`. Keep the token private.
+3. Create a Render Blueprint using this repository, branch `main`, and `render.yaml`. Confirm the plan is **Free**, with no disk.
+4. Enter `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` as secret environment values in Render. Do not commit them or put them in the browser frontend.
+5. Deploy. The server creates its tables automatically. Open the assigned HTTPS URL and register. Each account has a separate workspace.
+6. Free Render services sleep after inactivity; the first request may take around a minute, including assistant calls. Avoid enabling paid upgrades or overages. Monitor database/storage usage, and back up important data.
+
+The app also supports local SQLite by default for development. If an explicitly configured Turso backend is missing credentials or fails initialization, it fails to start rather than silently saving to temporary storage. Uploaded documents are stored in bounded chunks in Turso (up to 10 MiB per document).
+
+### Optional paid persistent-disk deployment
+
+`render.paid.yaml` is retained as an alternative for a paid Render service with a persistent disk. Use it only if you intentionally choose the paid plan. Keep `/var/data` mounted, back up your data, and run one instance. Changing the storage backend does not migrate existing data automatically.
 
 For a custom domain, set `PUBLIC_URL` to the exact public HTTPS origin (no path). For other hosts, the Dockerfile runs the same app: attach a writable persistent volume at `/data`, set `PUBLIC_URL`, expose port 3000 behind HTTPS, and configure your host's reverse proxy. The container runs as the non-root `node` user. Use `NODE_ENV=production` with HTTPS; HTTP is for local development only.
 
@@ -30,7 +40,10 @@ For a custom domain, set `PUBLIC_URL` to the exact public HTTPS origin (no path)
 | Variable | Default / purpose |
 | --- | --- |
 | `PORT` | 3000 (Render provides its own) |
-| `DATA_DIR` | `./data` locally; persistent disk path in production |
+| `DATA_DIR` | `./data` locally; persistent disk path for SQLite hosting |
+| `STORAGE_BACKEND` | Set to `turso` for the free deployment |
+| `TURSO_DATABASE_URL` | Turso database URL (server only) |
+| `TURSO_AUTH_TOKEN` | Database-specific read/write token (secret; server only) |
 | `PUBLIC_URL` | Exact origin; defaults to `RENDER_EXTERNAL_URL` on Render or `http://localhost:3000` locally |
 | `NODE_ENV` | Set to `production` for hosting; requires HTTPS URL |
 | `ALLOW_SIGNUP` | `true`; set `false` to disable new registrations |
@@ -47,6 +60,6 @@ npm run build
 npm test
 ```
 
-Tests launch the actual server against a temporary SQLite database and test sign-up, login, logout, user isolation, file access, persistence across restart, and assistant token access. Production data, CVs, live application records, and Site credentials are excluded. The independent deployment starts with an empty database.
+Tests launch the actual server against a temporary SQLite database and a local mock of the Turso HTTP API, and test sign-up, login, logout, user isolation, file access, persistence across restart, and assistant token access. A live Turso deployment requires a real database and must be verified after configuration. Production data, CVs, live application records, and Site credentials are excluded. The independent deployment starts with an empty database.
 
 Built with React, TypeScript, Vite, Node.js, SQLite, and Zod. The frontend is a standalone adaptation of the original Next Role Sites application.
