@@ -9,6 +9,8 @@ A responsive, multi-user job search workspace with a dashboard, Kanban pipeline,
 - **Pipeline** preserves the drag-and-drop desktop board and offers selectable stage tabs on smaller screens.
 - **Tasks** includes due, upcoming and recently completed follow-ups. Complete a reminder, postpone by three or seven days, choose a new date, or restore the most recently completed reminder. This does not contact employers or submit applications.
 
+Every job can store a separate, editable plain-text tailored cover letter. Open a job to read and copy it; this is independent of linked reusable material versions.
+
 The latest completed follow-up date and previous due date are optional per-record JSON fields; existing records and the assistant import contract are unchanged. The mobile navigation exposes Today, Jobs, Pipeline, Tasks and More.
 
 ## Maintainer handover
@@ -76,7 +78,7 @@ For a custom domain, set `PUBLIC_URL` to the exact public HTTPS origin (no path)
 
 ## Assistant integration
 
-Open **My profile**, generate an assistant token, and configure a compatible MCP client to use `https://your-host/mcp` with an `Authorization: Bearer <token>` header. Tokens expire after one year; creating a new one revokes the previous one. Do not share them. The tools are `get_next_role_profile`, `list_next_role_jobs`, `add_next_role_jobs`. New jobs land in To apply, with duplicate detection that preserves prior stages. The standalone endpoint uses bearer auth; the original ChatGPT Sites plugin continues to point at the original Site. It is not automatically registered as a new ChatGPT connector by deploying this repository. Clients must support this endpoint and bearer authentication.
+Open **My profile**, generate an assistant token, and configure a compatible MCP client to use `https://your-host/mcp` with an `Authorization: Bearer <token>` header. Tokens expire after one year; creating a new one revokes the previous one. Do not share them. The tools are `get_next_role_profile`, `list_next_role_jobs`, `add_next_role_jobs`, and `set_next_role_cover_letters`. New imports accept an optional `coverLetter` (plain text, up to 10,000 characters). To fill existing jobs, list them first (all pages), then call `set_next_role_cover_letters` with `{jobs:[{id,revision,coverLetter}]}` in batches up to 20. It only updates this field, uses optimistic revision checks, and skips existing letters unless `replace:true` is explicitly requested. It never sends or applies. New jobs land in To apply, with duplicate detection that preserves prior stages. The standalone endpoint uses bearer auth; the original ChatGPT Sites plugin continues to point at the original Site. It is not automatically registered as a new ChatGPT connector by deploying this repository. Clients must support this endpoint and bearer authentication.
 
 ## Verify
 
