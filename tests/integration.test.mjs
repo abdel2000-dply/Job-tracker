@@ -15,7 +15,7 @@ let child;
 let cloudEnv={};
 async function start(){child=spawn(process.execPath,['--experimental-strip-types',cloudEnv.VERCEL==='1'?'tests/vercel-harness.mjs':'server/index.ts'],{env:{...process.env,PORT:String(port),PUBLIC_URL:origin,DATA_DIR:dir,NODE_ENV:'test',ALLOW_SIGNUP:'true',...cloudEnv},stdio:['ignore','pipe','pipe']});for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error('Server exited');try{if((await fetch(origin+'/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}throw Error('Server unavailable')}
 async function stop(){if(child&&child.exitCode===null){child.kill();await once(child,'exit')}}
-async function req(path,{method='GET',body,cookie,token,originHeader=origin,spoof}={}){const headers={Origin:originHeader,...(cookie?{Cookie:cookie}:{}),...(token?{Authorization:'Bearer '+token}:{}),...(spoof?{'oai-authenticated-user-id':spoof,'oai-authenticated-user-email':'fake@example.test'}:{}),...(body&&!(body instanceof FormData)?{'Content-Type':'application/json'}:{})};return fetch(origin+path,{method,headers,body:body instanceof FormData?body:body===undefined?undefined:JSON.stringify(body)});}
+async function req(path,{method='GET',body,cookie,token,originHeader=origin,spoof,workspace}={}){const headers={Origin:originHeader,...(cookie?{Cookie:cookie}:{}),...(workspace?{'X-Workspace-Id':workspace}:{}),...(token?{Authorization:'Bearer '+token}:{}),...(spoof?{'oai-authenticated-user-id':spoof,'oai-authenticated-user-email':'fake@example.test'}:{}),...(body&&!(body instanceof FormData)?{'Content-Type':'application/json'}:{})};return fetch(origin+path,{method,headers,body:body instanceof FormData?body:body===undefined?undefined:JSON.stringify(body)});}
 const registration=(email,name)=>req('/api/auth/register',{method:'POST',body:{email,name,password:'Long-test-password-123'}});
 const cookie=(r)=>r.headers.get('set-cookie').split(';')[0];
 const rpc=(name,args,token)=>req('/mcp',{method:'POST',token,body:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}}});
@@ -46,7 +46,36 @@ for (const mode of ['local SQLite','Turso HTTP mock','Vercel handler with Turso 
  assert.equal((await registration('alice@example.test','Other')).status,409);assert.equal((await req('/api/auth/login',{method:'POST',body:{email:au.email,password:'wrong'}})).status,401);
  const item={id:crypto.randomUUID(),revision:0,kind:'application',company:'Alice company',role:'Developer',status:'Saved',source:'https://example.test/job'};const saved=await req('/api/records',{method:'POST',cookie:ac,body:item});assert.equal(saved.status,200);const record=await saved.json();assert.equal((await req('/api/records',{cookie:bc,spoof:au.userId}).then(r=>r.json())).records.length,0);assert.equal((await req('/api/records',{method:'POST',cookie:bc,body:{...record,status:'Applied'}})).status,409);assert.equal((await req('/api/records',{method:'DELETE',cookie:bc,body:record})).status,409);assert.equal((await req('/api/records',{method:'POST',cookie:ac,originHeader:'https://bad.test',body:item})).status,403);
  const f=new FormData();f.append('file',new File(['private CV'],'cv.txt'));const uploaded=await req('/api/files',{method:'POST',cookie:ac,body:f});assert.equal(uploaded.status,200);const key=(await uploaded.json()).key;assert.equal(await req('/api/files?key='+encodeURIComponent(key),{cookie:ac}).then(r=>r.text()),'private CV');assert.equal((await req('/api/files?key='+encodeURIComponent(key),{cookie:bc})).status,404);
- const t=await req('/api/auth/token',{method:'POST',cookie:ac});assert.equal(t.status,200);const token=(await t.json()).token;const job={company:'Assistant company',role:'Vue developer',source:'https://example.test/assistant'};assert.equal((await result(await rpc('add_next_role_jobs',{jobs:[job]},token))).added,1);assert.equal((await result(await rpc('add_next_role_jobs',{jobs:[job]},token))).existing,1);assert.equal((await result(await rpc('list_next_role_jobs',{status:'To apply'},token))).total,1);assert.equal((await rpc('list_next_role_jobs',{},'bad')).status,401);
+ // Assistant connection status is authenticated and never returns the credential.
+ assert.equal((await req('/api/auth/assistant-status')).status,401);
+ assert.deepEqual(await req('/api/auth/assistant-status',{cookie:ac}).then(r=>r.json()),{active:false,expiresAt:null});
+ const pasted={company:'Pasted role',role:'Engineer',source:'https://example.test/pasted',coverLetter:'Hello team — I am interested.'};
+ const batch={jobs:[pasted]};
+ const paste=(body,who=ac,workspace=au.userId,originHeader=origin)=>req('/api/imports',{method:'POST',body,cookie:who,workspace,originHeader});
+ assert.equal((await paste(batch,undefined,'wrong')).status,409);
+ assert.equal((await paste(batch,bc)).status,409);
+ assert.equal((await paste(batch,ac,au.userId,'https://evil.test')).status,403);
+ assert.equal((await req('/api/imports',{method:'POST',body:batch,workspace:au.userId})).status,401);
+ assert.equal((await paste({jobs:[pasted,{...pasted,source:'javascript:alert(1)'}]})).status,400);assert.equal((await paste({jobs:[{...pasted,source:'invalid-url'}]})).status,400);
+ assert.equal((await req('/api/records',{cookie:ac}).then(r=>r.json())).records.length,1);
+ const receipt=await paste(batch).then(r=>r.json());assert.equal(receipt.added,1);assert.equal(receipt.failed,0);
+ const savedPaste=(await req('/api/records',{cookie:ac}).then(r=>r.json())).records.find(r=>r.id===receipt.results[0].id);
+ assert.equal(savedPaste.status,'To apply');assert.equal(savedPaste.coverLetter,pasted.coverLetter);assert.equal(savedPaste.importChannel,'paste');
+ assert.equal(savedPaste.appliedDate,'');
+ const updatedPaste=await req('/api/records',{method:'POST',cookie:ac,body:{...savedPaste,status:'Saved'}}).then(r=>r.json());
+ const duplicate=await paste({jobs:[{...pasted,source:pasted.source+'?utm_source=chat',coverLetter:'Do not overwrite'}]}).then(r=>r.json());
+ assert.equal(duplicate.existing,1);assert.equal(duplicate.results[0].status,'Saved');
+ assert.equal((await req('/api/records',{cookie:ac}).then(r=>r.json())).records.find(r=>r.id===savedPaste.id).coverLetter,pasted.coverLetter);
+ const bobImport=await paste(batch,bc,bu.userId).then(r=>r.json());assert.equal(bobImport.added,1);assert.notEqual(bobImport.results[0].id,savedPaste.id);
+ const bobRecord=(await req('/api/records',{cookie:bc}).then(r=>r.json())).records[0];
+ assert.equal((await req('/api/records',{method:'DELETE',cookie:bc,body:bobRecord})).status,200);
+ assert.equal((await req('/api/records',{method:'DELETE',cookie:ac,body:updatedPaste})).status,200);
+ const t=await req('/api/auth/token',{method:'POST',cookie:ac});assert.equal(t.status,200);const token=(await t.json()).token;const status=await req('/api/auth/assistant-status',{cookie:ac}).then(r=>r.json());assert.equal(status.active,true);assert.ok(Date.parse(status.expiresAt)>Date.now());assert.deepEqual(Object.keys(status).sort(),['active','expiresAt']);assert.equal((await req('/api/auth/assistant-status',{cookie:bc}).then(r=>r.json())).active,false);assert.equal((await req('/api/auth/token',{method:'POST',cookie:ac,workspace:bu.userId})).status,409);const job={company:'Assistant company',role:'Vue developer',source:'https://example.test/assistant'};assert.equal((await result(await rpc('add_next_role_jobs',{jobs:[job]},token))).added,1);assert.equal((await result(await rpc('add_next_role_jobs',{jobs:[job]},token))).existing,1);assert.equal((await paste({jobs:[job]}).then(r=>r.json())).existing,1);
+ const concurrent={company:'Concurrent role',role:'Engineer',source:'https://example.test/concurrent'};
+ const [mcpReceipt,browserReceipt]=await Promise.all([rpc('add_next_role_jobs',{jobs:[concurrent]},token).then(result),paste({jobs:[concurrent]}).then(r=>r.json())]);
+ assert.equal(mcpReceipt.added+browserReceipt.added,1);assert.equal(mcpReceipt.existing+browserReceipt.existing,1);
+ const concurrentRecord=(await req('/api/records',{cookie:ac}).then(r=>r.json())).records.filter(r=>r.source===concurrent.source);assert.equal(concurrentRecord.length,1);assert.equal((await req('/api/records',{method:'DELETE',cookie:ac,body:concurrentRecord[0]})).status,200);
+assert.equal((await result(await rpc('list_next_role_jobs',{status:'To apply'},token))).total,1);assert.equal((await rpc('list_next_role_jobs',{},'bad')).status,401);
  const discovered=await req('/mcp',{method:'POST',body:{jsonrpc:'2.0',id:1,method:'tools/list'} }).then(r=>r.json());assert.ok(discovered.result.tools.some(t=>t.name==='set_next_role_cover_letters'));assert.ok(discovered.result.tools.find(t=>t.name==='add_next_role_jobs').inputSchema.properties.jobs.items.properties.coverLetter);
  const letter='Dear team,\n\nI would like to apply.\nThank you.';
  const imported=(await result(await rpc('list_next_role_jobs',{status:'To apply'},token))).jobs[0];
@@ -68,6 +97,6 @@ for (const mode of ['local SQLite','Turso HTTP mock','Vercel handler with Turso 
  const data=crypto.getRandomValues(new Uint8Array(65536));const payload=Buffer.concat(Array.from({length:18},()=>Buffer.from(data)));const form=new FormData();form.append('file',new File([payload],'large.pdf'));const upload=await req('/api/files',{method:'POST',cookie:ac,body:form});assert.equal(upload.status,200);const largeKey=(await upload.json()).key;const download=await req('/api/files?key='+encodeURIComponent(largeKey),{cookie:ac});assert.deepEqual(Buffer.from(await download.arrayBuffer()),payload);
  }
  await stop();await start();const afterRestart=(await req('/api/records',{cookie:ac}).then(r=>r.json())).records;assert.equal(afterRestart.length,2);assert.equal(afterRestart.find(r=>r.id===record.id).coverLetter,'A new draft');assert.equal((await req('/api/records',{cookie:bc}).then(r=>r.json())).records.length,0);assert.equal(await req('/api/files?key='+encodeURIComponent(key),{cookie:ac}).then(r=>r.text()),'private CV');
- assert.equal((await req('/api/auth/revoke-token',{method:'POST',cookie:ac})).status,200);assert.equal((await rpc('list_next_role_jobs',{},token)).status,401);
+ assert.equal((await req('/api/auth/revoke-token',{method:'POST',cookie:ac})).status,200);assert.equal((await rpc('list_next_role_jobs',{},token)).status,401);assert.equal((await req('/api/auth/assistant-status',{cookie:ac}).then(r=>r.json())).active,false);
  assert.equal((await req('/api/auth/logout',{method:'POST',cookie:ac})).status,200);assert.equal((await req('/api/records',{cookie:ac})).status,401);const login=await req('/api/auth/login',{method:'POST',body:{email:au.email,password:'Long-test-password-123'}});assert.equal(login.status,200);assert.equal((await req('/api/auth/me',{cookie:cookie(login)}).then(r=>r.json())).user.userId,au.userId);
  }finally{await stop();await rm(dir,{recursive:true,force:true});await close()}});

@@ -23,6 +23,10 @@
       "destination": "/api/index?_route=/api/records"
     },
     {
+      "source": "/api/imports",
+      "destination": "/api/index?_route=/api/imports"
+    },
+    {
       "source": "/api/files",
       "destination": "/api/index?_route=/api/files"
     },
