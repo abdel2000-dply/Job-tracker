@@ -4,14 +4,17 @@ A responsive, multi-user job search workspace with a dashboard, Kanban pipeline,
 
 ## Interface
 
-Next Role uses a warm editorial workspace with compact, aligned lists, a dark navigation rail, responsive mobile navigation, accessible status/eligibility tones, and a job detail drawer with a collapsible tailored letter. All workflows and the assistant contract are unchanged.
+Next Role uses a warm editorial workspace with compact, aligned lists, a dark navigation rail, responsive mobile navigation, accessible status/eligibility tones, and a job detail drawer with a collapsible tailored letter. The existing job and assistant workflows are preserved.
 
 ## Daily workflow
 
-- **Today** is the focused dashboard: due follow-ups lead the dashboard when attention is needed, followed by high-fit applications and upcoming follow-ups. Complete a due reminder directly from Today.
+- **Today** prioritizes due follow-ups, then up to three unsent opportunities ranked by your recorded fit, letter readiness and recency. Saved roles are included. Complete a reminder or mark a role applied directly.
 - **Jobs** is the searchable, sortable list. Search and stage stay visible; open Filters for sorting, quick filters, work arrangement and eligibility. Active filters can be removed individually. Select jobs to compare from the list or board; the comparison bar remains accessible while scrolling. Open a role to review its details, or use Letter ready to jump to its tailored letter.
 - **Pipeline** preserves the drag-and-drop desktop board and offers selectable stage tabs on smaller screens.
 - **Tasks** includes due, upcoming and recently completed follow-ups. Complete a reminder, postpone by three or seven days, choose a new date, or restore the most recently completed reminder. This does not contact employers or submit applications.
+
+- **Insights** summarizes recorded applications, interview/offer milestones, recorded responses and listing-domain outcomes. Figures are derived from your current stages and milestones recorded from this release onward; earlier outcomes may be missing. Rejected jobs only count as responses if marked sent. These are not inbox-derived statistics.
+- **My profile** includes installation via the browser’s install prompt or home-screen instructions. The app requires a connection and never caches private records, files or API responses for offline use.
 
 Every job can store a separate, editable plain-text tailored cover letter. Open a job to read and copy it; this is independent of linked reusable material versions.
 
@@ -82,7 +85,7 @@ For a custom domain, set `PUBLIC_URL` to the exact public HTTPS origin (no path)
 
 ## Assistant integration
 
-Open **My profile**, generate an assistant token, and configure a compatible MCP client to use `https://your-host/mcp` with an `Authorization: Bearer <token>` header. Tokens expire after one year; creating a new one revokes the previous one. Do not share them. The tools are `get_next_role_profile`, `list_next_role_jobs`, `add_next_role_jobs`, and `set_next_role_cover_letters`. New imports accept an optional `coverLetter` (plain text, up to 10,000 characters). To fill existing jobs, list them first (all pages), then call `set_next_role_cover_letters` with `{jobs:[{id,revision,coverLetter}]}` in batches up to 20. It only updates this field, uses optimistic revision checks, and skips existing letters unless `replace:true` is explicitly requested. It never sends or applies. New jobs land in To apply, with duplicate detection that preserves prior stages. The standalone endpoint uses bearer auth; the original ChatGPT Sites plugin continues to point at the original Site. It is not automatically registered as a new ChatGPT connector by deploying this repository. Clients must support this endpoint and bearer authentication.
+Open **My profile**, generate an assistant token, and configure a compatible MCP client to use `https://your-host/mcp` with an `Authorization: Bearer <token>` header. Tokens expire after one year; creating a new one revokes the previous one. Do not share them. The tools are `get_next_role_profile`, `list_next_role_jobs`, `add_next_role_jobs`, and `set_next_role_cover_letters`. New imports accept an optional `coverLetter` (plain text, up to 10,000 characters). To fill existing jobs, list them first (all pages), then call `set_next_role_cover_letters` with `{jobs:[{id,revision,coverLetter}]}` in batches up to 20. It only updates this field, uses optimistic revision checks, and skips existing letters unless `replace:true` is explicitly requested. It never sends or applies. New jobs land in To apply, with duplicate detection that preserves prior stages. Manual entries and assistant imports share normalized listing URL identity (including LinkedIn listing IDs and common tracking parameters). New URL-based records use a deterministic owner-scoped ID; always use the ID returned by the API. Manual duplicates return HTTP 409 and, when available, the existing record ID; no existing duplicates are automatically merged or deleted. Assistant title/company/location matching is retained. The standalone endpoint uses bearer auth; the original ChatGPT Sites plugin continues to point at the original Site. It is not automatically registered as a new ChatGPT connector by deploying this repository. Clients must support this endpoint and bearer authentication.
 
 ## Verify
 

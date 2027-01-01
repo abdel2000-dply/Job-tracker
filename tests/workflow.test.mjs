@@ -75,3 +75,25 @@ test('job location avoids duplicate arrangement labels without discarding distin
  assert.equal(jobLocation({...job,location:'Morocco'}),'Morocco · Remote');
  assert.equal(jobLocation({...job,location:'',workMode:''}),'Location not set · Unconfirmed');
 })
+
+test('daily plan uses explicit fit, then letter readiness, and excludes sent jobs',async()=>{
+ const {dailyPlan}=await import('../app/job-workflow.ts');
+ const jobs=[{...job,id:'unrated',fit:''},{...job,id:'ready',fit:4,coverLetter:'Draft'},{...job,id:'top',fit:5,status:'Saved'},{...job,id:'sent',status:'Applied',fit:5},{...job,id:'previously-sent',status:'Saved',appliedDate:'2026-12-28',fit:5}];
+ const plan=dailyPlan(jobs);assert.deepEqual(plan.map(p=>p.job.id),['top','ready','unrated']);assert.match(plan[1].reason,/Letter ready/);assert.match(plan[2].reason,/Fit not rated/);
+});
+test('outcome history keeps real milestones and does not count unsent rejection as response',async()=>{
+ const {applicationInsights,withMilestones}=await import('../app/job-workflow.ts');
+ const interviewed=stagePatch(stagePatch({...job,source:'https://www.example.test/role'},'Applied','2026-12-30'),'Interview','2026-12-31');
+ const rejected=stagePatch(interviewed,'Rejected','2027-01-01');
+ const data=applicationInsights([rejected,{...job,id:'unsent',status:'Rejected'},withMilestones({...job,id:'offer',status:'Offer'}),{...job,id:'sent',status:'Applied',appliedDate:'2026-12-20'}],'2027-01-01');
+ assert.equal(data.sent,3);assert.equal(data.responses,2);assert.equal(data.interviews,2);assert.equal(data.offers,1);assert.equal(data.lastSeven,1);assert.equal(data.sources.find(s=>s.domain==='example.test').responses,1);
+});
+test('source identity strips known tracking and normalizes stable listing IDs, not distinct jobs',async()=>{
+ const {canonicalSource,sameSource,sameRole,sourceId}=await import('../server/job-identity.ts');
+ assert.equal(canonicalSource('https://www.linkedin.com/jobs/view/vue-developer-12345/?trackingId=abc'),'https://www.linkedin.com/jobs/view/12345');
+ assert.equal(sameSource('https://linkedin.com/jobs/view/12345','https://www.linkedin.com/jobs/view/12346'),false);
+ assert.equal(sameSource('https://example.test/job?id=1&utm_source=email','https://example.test/job/?id=1&gclid=123#apply'),true);
+ assert.equal(sameSource('https://example.test/job?id=1','https://example.test/job?id=2'),false);
+ assert.equal(sameSource('bad','bad'),false);assert.equal(sameRole({company:'Acme',role:'Dev',location:null},{company:' acme ',role:'DEV'}),true);
+ assert.notEqual(await sourceId('one','https://example.test/job'),await sourceId('two','https://example.test/job'));
+});

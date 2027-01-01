@@ -7,7 +7,7 @@ const port=Number(process.env.PORT||3000);
 const origin=new URL(process.env.PUBLIC_URL||process.env.RENDER_EXTERNAL_URL||`http://localhost:${port}`);
 if(process.env.NODE_ENV==='production'&&origin.protocol!=='https:')throw Error('Set PUBLIC_URL to your public HTTPS origin.');
 const root=resolve('dist');
-const types:Record<string,string>={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.woff2':'font/woff2'};
+const types:Record<string,string>={'.webmanifest':'application/manifest+json','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.woff2':'font/woff2'};
 const server=createServer(async (incoming,out)=>{
  try{
   const url=new URL(incoming.url||'/',origin);if(url.origin!==origin.origin){out.writeHead(400).end();return;}

@@ -2,6 +2,8 @@ import React,{lazy,Suspense,useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ArrowUpRight,ArrowRight,LockKeyhole,Eye,EyeOff} from 'lucide-react';
 import './globals.css';
+import {initInstall} from './install-state.ts';
+initInstall();
 
 const Workspace=lazy(()=>import('./workspace'));
 type User={userId:string;displayName:string;email:string};

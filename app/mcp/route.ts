@@ -1,5 +1,6 @@
 import { env, getChatGPTUser } from '../../server/runtime.ts';
 import { z } from 'zod';
+import { canonicalSource, sameRole, sameSource, sourceId } from '../../server/job-identity.ts';
 
 const stages = ['To apply', 'Saved', 'Applied', 'Interview', 'Offer', 'Rejected'] as const;
 const arrangements = ['Remote', 'Hybrid', 'On-site', 'Unconfirmed'] as const;
@@ -58,13 +59,6 @@ const tools = [
 ];
 function json(body: unknown, status = 200) { return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } }); }
 const content = (data: unknown, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(data) }], isError });
-function canonicalSource(source: string) {
-  const url = new URL(source); url.hash = ''; url.hostname = url.hostname.toLowerCase();
-  for (const key of [...url.searchParams.keys()]) if (/^(utm_.+|fbclid|gclid|trackingId|trk|refId)$/i.test(key)) url.searchParams.delete(key);
-  url.searchParams.sort(); url.pathname = url.pathname.replace(/\/+$/, '') || '/'; return url.toString();
-}
-const normalize = (text: string = '') => text.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
-const sameRole = (a: any, b: any) => ['company','role','location'].every(key => normalize(a[key]) === normalize(b[key]));
 async function records(userId: string, kind: string) {
   const rows = await env.DB!.prepare('SELECT id, kind, data, revision FROM records WHERE user_id = ? AND kind = ? ORDER BY updated_at DESC').bind(userId, kind).all();
   return rows.results.map((row: any) => ({ ...JSON.parse(row.data), id: row.id, kind: row.kind, revision: row.revision }));
@@ -107,15 +101,10 @@ async function callTool(name: string, args: unknown, userId: string) {
     const results: any[] = [];
     for (const job of jobs) {
       const sourceKey = canonicalSource(job.source);
-      const match = existing.find((item: any) => {
-        let sameSource = false;
-        try { sameSource = !!item.source && canonicalSource(item.source) === sourceKey; } catch { /* legacy source without a valid URL */ }
-        return sameSource || sameRole(item, job);
-      });
+      const match = existing.find((item: any) => sameSource(item.source, job.source) || sameRole(item, job));
       if (match) { results.push({ outcome: 'already_exists', id: match.id, company: match.company, role: match.role, status: match.status }); continue; }
-      // A deterministic, user-scoped key makes retries and concurrent imports of a source idempotent.
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([userId, sourceKey])));
-      const id = 'job_' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      // Shared deterministic ID protects concurrent browser/assistant imports of a listing.
+      const id = await sourceId(userId, sourceKey);
       const now = new Date().toISOString();
       const data = { ...job, location: job.location ?? '', region: job.region ?? '', workMode: job.workMode ?? 'Unconfirmed', authorization: job.authorization ?? 'Unconfirmed', authNotes: job.authNotes ?? '', compensationNotes: job.compensationNotes ?? '', amount: job.amount ?? '', currency: job.currency ?? 'EUR', period: job.period ?? 'year', tags: [...new Set(job.tags ?? [])].join(', '), fit: job.fit ?? '', notes: job.notes ?? '', nextAction: job.nextAction || 'Review listing and tailor your application', status: 'To apply', appliedDate: '', followUp: '', cvId: '', letterId: '', addedBy: 'Assistant', discoveredAt: now };
       try {

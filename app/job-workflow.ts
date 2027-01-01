@@ -6,7 +6,7 @@ export function afterDays(date:string,days:number) {
   const d = new Date(date+'T12:00:00'); d.setDate(d.getDate()+days)
   return new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)
 }
-export const isSent = (a:Job) => !!a.appliedDate || ['Applied','Interview','Offer'].includes(a.status)
+export const isSent = (a:Job) => !!a.appliedDate || a.milestones?.sent===true || ['Applied','Interview','Offer'].includes(a.status)
 export function stagePatch<T extends Job>(a:T, status:string, date=today()):T {
   if (a.status===status) return a
   const next={...a,status}
@@ -15,7 +15,7 @@ export function stagePatch<T extends Job>(a:T, status:string, date=today()):T {
     if (!a.followUp) Object.assign(next,{followUp:afterDays(date,7)})
     if (!a.nextAction || ['To apply','Saved'].includes(a.status)) Object.assign(next,{nextAction:'Follow up on your application'})
   }
-  return next
+  return withMilestones(next,a)
 }
 export function compensation(a:Job) {
   const value=a.amount!=='' && a.amount!==undefined && a.amount!==null && Number.isFinite(Number(a.amount)) ? `${a.currency || ''} ${Number(a.amount).toLocaleString()} / ${a.period || 'year'}`.trim() : ''
@@ -89,4 +89,34 @@ export function eligibilityTone(value?:string): 'positive'|'warning'|'uncertain'
 export function jobLocation(a:Job){
  const location=String(a.location||'').trim(), mode=String(a.workMode||'Unconfirmed').trim();
  return location&&location.toLowerCase()===mode.toLowerCase()?location:[location||'Location not set',mode||'Unconfirmed'].join(' · ');
+}
+
+/** Today's suggested applications: no inferred eligibility or fabricated fit. */
+export function dailyPlan<T extends Job>(jobs:T[],limit=3){
+ const candidates=jobs.filter(a=>['To apply','Saved'].includes(a.status)&&!isSent(a));
+ const hasLetter=(a:T)=>typeof a.coverLetter==='string'&&!!a.coverLetter.trim();
+ const fit=(a:T)=>Number(a.fit)>=1&&Number(a.fit)<=5?Number(a.fit):0;
+ return [...candidates].sort((a,b)=>fit(b)-fit(a)||Number(hasLetter(b))-Number(hasLetter(a))||Number(a.status==='Saved')-Number(b.status==='Saved')||String(b.discoveredAt||b.createdAt||'').localeCompare(String(a.discoveredAt||a.createdAt||''))||a.id.localeCompare(b.id)).slice(0,limit).map(job=>({job,reason:[fit(job)?`${fit(job)}/5 fit`:'Fit not rated',hasLetter(job)?'Letter ready':'Review application materials',job.status==='Saved'?'Saved role':''].filter(Boolean).join(' · ')}));
+}
+
+/** Preserve observed milestones on subsequent transitions without inventing prior dates. */
+export function withMilestones<T extends Job>(job:T,previous?:Job):T {
+ const history={...(previous?.milestones||{}),...(job.milestones||{})};
+ for(const a of [previous,job])if(a){
+  if(isSent(a))history.sent=true;
+  if(['Interview','Offer'].includes(a.status))history.interviewOrOffer=true;
+  if(a.status==='Offer')history.offer=true;
+ }
+ if(history.sent&&[previous?.status,job.status].includes('Rejected'))history.response=true;
+ if(history.interviewOrOffer)history.response=true;
+ return Object.keys(history).length?{...job,milestones:history}:job;
+}
+export function applicationInsights(jobs:Job[],date=today()){
+ const observed=jobs.map(a=>withMilestones(a));
+ const sent=observed.filter(a=>a.milestones?.sent===true);
+ const count=(key:string,rows=sent)=>rows.filter(a=>a.milestones?.[key]===true).length;
+ const since=afterDays(date,-6);
+ const sources=new Map<string,Job[]>();
+ for(const a of sent){let domain='No listing source';try{const u=new URL(a.source);if(['http:','https:'].includes(u.protocol))domain=u.hostname.replace(/^www\./,'')}catch{/* unset */} sources.set(domain,[...(sources.get(domain)||[]),a]);}
+ return {sent:sent.length,responses:count('response'),interviews:count('interviewOrOffer'),offers:count('offer'),lastSeven:sent.filter(a=>typeof a.appliedDate==='string'&&a.appliedDate>=since&&a.appliedDate<=date).length,stages:stages.map(name=>({name,count:jobs.filter(a=>a.status===name).length})),sources:[...sources].map(([domain,rows])=>({domain,sent:rows.length,responses:count('response',rows),offers:count('offer',rows)})).sort((a,b)=>b.sent-a.sent||a.domain.localeCompare(b.domain))};
 }

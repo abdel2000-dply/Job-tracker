@@ -685,3 +685,35 @@ dialog.job-preview { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(5
  .drawer-section-nav button { min-height: 44px; }
  .board-compare { min-height: 44px; }
 }
+
+/* Daily planning, honest outcome analytics, and install controls. */
+.plan-reason { color: #3d654e!important; font-weight: 600; margin-top: 3px; }
+.priority-item:has(.plan-reason) { grid-template-columns: minmax(0,1fr) auto; }
+.insight-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.insight-metric { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 19px; border: 1px solid var(--line); background: white; border-radius: 12px; }
+.insight-metric span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.insight-metric strong { font-size: clamp(28px,3vw,39px); letter-spacing: -1.6px; color: #20352c; }
+.insight-metric small,.insight-note { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.insight-note { margin: 14px 0 22px; max-width: 850px; }
+.insight-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
+.pipeline-bars { display: grid; gap: 16px; padding: 8px 0; }
+.pipeline-bar { display: grid; grid-template-columns: 78px minmax(0,1fr) 28px; gap: 12px; align-items: center; font-size: 13px; }
+.pipeline-bar strong { text-align: right; font-variant-numeric: tabular-nums; }
+.bar-track { background: #edf0e9; height: 10px; border-radius: 6px; overflow: hidden; }
+.bar-track>div { background: #48785b; height: 100%; border-radius: 6px; }
+.source-results { overflow-x: auto; }
+.source-results table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.source-results th,.source-results td { text-align: right; border-bottom: 1px solid var(--line); padding: 12px 5px; }
+.source-results th:first-child { text-align: left; overflow-wrap: anywhere; }
+.source-results th { font-weight: 600; }
+.source-results tbody th { max-width: 160px; }
+.install-card { display: flex; gap: 14px; align-items: flex-start; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #edf2eb; margin: 18px 0; }
+.install-card>svg { flex: none; color: #355845; margin-top: 2px; }
+.install-card h3 { margin: 0 0 5px; }
+.install-card p { margin: 0 0 12px; font-size: 13px; line-height: 1.6; }
+.install-card .secondary { min-height: 44px; }
+.install-instructions { margin-top: 14px; }
+.install-instructions p:last-child { margin-bottom: 0; }
+@media(max-width:1050px) { .insight-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .insight-grid { grid-template-columns: 1fr; } }
+@media(max-width:640px) { .insight-metrics { gap: 8px; } .insight-metric { padding: 13px; } .insight-metric strong { font-size: 30px; } .priority-item:has(.plan-reason) { grid-template-columns: 1fr; } .priority-item:has(.plan-reason) .priority-actions { grid-column: 1/-1; } }
+.actionable-dashboard + .metric-strip { margin-top: 18px; }
