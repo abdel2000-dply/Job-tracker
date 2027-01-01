@@ -76,3 +76,11 @@ export function followUpGroups<T extends Job>(jobs:T[],date=today()) {
 export function matchesDetails(a:Job,workMode:string,authorization:string){
   return (workMode==='All arrangements'||(a.workMode||'Unconfirmed')===workMode)&&(authorization==='All eligibility'||(a.authorization||'Unconfirmed')===authorization)
 }
+
+/** Eligibility tone expresses only the explicit label, never inferred permission. */
+export function eligibilityTone(value?:string): 'positive'|'warning'|'uncertain'|'neutral' {
+ if (value==='Sponsorship offered'||value==='Already authorized') return 'positive';
+ if (value==='Sponsorship needed'||value==='Existing authorization required') return 'warning';
+ if (!value||value==='Unconfirmed') return 'uncertain';
+ return 'neutral';
+}

@@ -2,6 +2,10 @@
 
 A responsive, multi-user job search workspace with a dashboard, Kanban pipeline, follow-ups, compensation and sponsorship notes, reusable application materials, fit tags, and opportunity comparison. Includes a tool endpoint for a compatible GPT/MCP assistant to import jobs as **To apply**.
 
+## Interface
+
+Next Role uses a warm editorial workspace with compact, aligned lists, a dark navigation rail, responsive mobile navigation, accessible status/eligibility tones, and a job detail drawer with a collapsible tailored letter. All workflows and the assistant contract are unchanged.
+
 ## Daily workflow
 
 - **Today** is the focused dashboard: high-fit applications and upcoming follow-ups.
