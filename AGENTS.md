@@ -11,6 +11,14 @@ Next Role is a mobile-friendly, private, multi-user job-search workspace. Its pr
 - Keep the existing filters (Remote, Morocco, Europe, Switzerland, PlentyONE, Vue/Nuxt, PHP, AI). Profiles must remain editable and user-specific; do not hardcode the owner's personal details.
 - Keep hosting within free allowances. Do not provision paid services, change billing, or migrate live data without explicit approval.
 
+## Frontend design quality
+
+- Keep the editorial identity (warm ivory canvas, pine navigation, high-contrast neutral typography, restrained semantic colors). Avoid generic decorative badges, fake product metrics, repeated headings and excessive nested cards.
+- Authentication uses an independent full-height grid. Explicitly stretch both columns on desktop; do not inherit centering from the loading state. Below 800px show a single compact form with the brand, not a large promotional panel.
+- Before releasing UI changes, inspect both login and registration at 320, 390, 768, 1024 and 1440 CSS pixels and a short desktop viewport. Check horizontal overflow, visible primary actions, keyboard focus, password toggle, validation/error/loading states and mobile safe areas. For the workspace, also check job list, detail drawer, tasks and bottom navigation.
+- Prefer the available React best-practices skill for component quality and independently reviewed real product references for design direction. Use reference patterns as inspiration, not pixel copies. Keep auth and workspace code split so the sign-in screen doesn't need the entire application bundle.
+- Browser-based visual QA is required for claims of visual verification: if a browser is unavailable, say so and distinguish source-based review and automated integration tests from real viewport testing.
+
 ## Repository map
 
 | Path | Responsibility |
