@@ -84,3 +84,9 @@ export function eligibilityTone(value?:string): 'positive'|'warning'|'uncertain'
  if (!value||value==='Unconfirmed') return 'uncertain';
  return 'neutral';
 }
+
+/** Keep location and work arrangement distinct, without repeating identical labels. */
+export function jobLocation(a:Job){
+ const location=String(a.location||'').trim(), mode=String(a.workMode||'Unconfirmed').trim();
+ return location&&location.toLowerCase()===mode.toLowerCase()?location:[location||'Location not set',mode||'Unconfirmed'].join(' · ');
+}

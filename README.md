@@ -8,8 +8,8 @@ Next Role uses a warm editorial workspace with compact, aligned lists, a dark na
 
 ## Daily workflow
 
-- **Today** is the focused dashboard: high-fit applications and upcoming follow-ups.
-- **Jobs** is the searchable, sortable list. Use the work-arrangement and eligibility filters to narrow the results; open any role to review its details in a read-only drawer before editing.
+- **Today** is the focused dashboard: due follow-ups lead the dashboard when attention is needed, followed by high-fit applications and upcoming follow-ups. Complete a due reminder directly from Today.
+- **Jobs** is the searchable, sortable list. Search and stage stay visible; open Filters for sorting, quick filters, work arrangement and eligibility. Active filters can be removed individually. Select jobs to compare from the list or board; the comparison bar remains accessible while scrolling. Open a role to review its details, or use Letter ready to jump to its tailored letter.
 - **Pipeline** preserves the drag-and-drop desktop board and offers selectable stage tabs on smaller screens.
 - **Tasks** includes due, upcoming and recently completed follow-ups. Complete a reminder, postpone by three or seven days, choose a new date, or restore the most recently completed reminder. This does not contact employers or submit applications.
 

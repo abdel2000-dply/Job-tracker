@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {stagePatch, isSent, compensation, listingUrl, matchesFilters, matchesQuery, sortJobs} from '../app/job-workflow.ts'
+import {stagePatch, isSent, compensation, listingUrl, matchesFilters, matchesQuery, sortJobs, jobLocation} from '../app/job-workflow.ts'
 const job = {id:'x',company:'Acme',role:'Vue developer',status:'To apply',region:'Morocco',workMode:'Remote',notes:'PHP plugins',authNotes:'Ask about B2B',fit:4,discoveredAt:'2026-12-30'}
 test('applying records a date and a seven-day follow-up, preserves other fields',()=>{
   const applied=stagePatch(job,'Applied','2026-12-30')
@@ -68,3 +68,10 @@ test('eligibility is not presented as confirmed when authorization is required o
  assert.equal(eligibilityTone('Remote contractor possible'),'neutral');
  assert.equal(eligibilityTone('Not applicable'),'neutral');
 });
+
+test('job location avoids duplicate arrangement labels without discarding distinct information',()=>{
+ assert.equal(jobLocation({...job,location:'Remote'}),'Remote');
+ assert.equal(jobLocation({...job,location:' remote '}),'remote');
+ assert.equal(jobLocation({...job,location:'Morocco'}),'Morocco · Remote');
+ assert.equal(jobLocation({...job,location:'',workMode:''}),'Location not set · Unconfirmed');
+})
