@@ -1,38 +1,9 @@
 import { env, getChatGPTUser } from '../../server/runtime.ts';
 import { z } from 'zod';
+import {addSchema, arrangements, authorizations, coverLetter} from './job-schema.ts';
+import {importJobs, records} from './job-import.ts';
 
 const stages = ['To apply', 'Saved', 'Applied', 'Interview', 'Offer', 'Rejected'] as const;
-const arrangements = ['Remote', 'Hybrid', 'On-site', 'Unconfirmed'] as const;
-const authorizations = ['Unconfirmed', 'Remote contractor possible', 'Sponsorship offered', 'Sponsorship needed', 'Existing authorization required', 'Already authorized', 'Not applicable'] as const;
-const short = z.string().trim().min(1).max(250);
-const coverLetter = z.string().trim().min(1).max(10000);
-const jobSchema = z.object({
-  company: short,
-  role: short,
-  source: z.string().url().max(2000).refine(value => {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
-  }, 'Provide an HTTP(S) job listing URL without credentials.'),
-  location: z.string().trim().max(250).optional(),
-  region: z.enum(['Morocco', 'Europe', 'Switzerland', 'Other / Worldwide']).optional(),
-  workMode: z.enum(arrangements).optional(),
-  authorization: z.enum(authorizations).optional(),
-  authNotes: z.string().max(4000).optional(),
-  compensationNotes: z.string().max(2000).optional(),
-  amount: z.number().nonnegative().finite().max(1000000000).optional(),
-  currency: z.enum(['EUR', 'USD', 'MAD', 'CHF', 'GBP', 'CAD', 'AED']).optional(),
-  period: z.enum(['year', 'month', 'hour']).optional(),
-  tags: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
-  fit: z.number().int().min(1).max(5).optional(),
-  notes: z.string().max(12000).optional(),
-  nextAction: z.string().trim().max(1000).optional(),
-  coverLetter: coverLetter.optional(),
-}).strict().superRefine((job, ctx) => {
-  if (job.amount !== undefined && (!job.currency || !job.period)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'An amount needs both currency and period.' });
-  }
-});
-const addSchema = z.object({ jobs: z.array(jobSchema).min(1).max(20) }).strict();
 const letterSchema = z.object({ jobs: z.array(z.object({ id: z.string().min(1).max(100), revision: z.number().int().min(1), coverLetter, replace: z.boolean().optional() }).strict()).min(1).max(20) }).strict();
 const listSchema = z.object({ status: z.enum(stages).optional(), query: z.string().max(250).optional(), offset: z.number().int().min(0).max(100000).default(0), limit: z.number().int().min(1).max(100).default(50) }).strict();
 const jobProperties = {
@@ -58,17 +29,6 @@ const tools = [
 ];
 function json(body: unknown, status = 200) { return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } }); }
 const content = (data: unknown, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(data) }], isError });
-function canonicalSource(source: string) {
-  const url = new URL(source); url.hash = ''; url.hostname = url.hostname.toLowerCase();
-  for (const key of [...url.searchParams.keys()]) if (/^(utm_.+|fbclid|gclid|trackingId|trk|refId)$/i.test(key)) url.searchParams.delete(key);
-  url.searchParams.sort(); url.pathname = url.pathname.replace(/\/+$/, '') || '/'; return url.toString();
-}
-const normalize = (text: string = '') => text.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
-const sameRole = (a: any, b: any) => ['company','role','location'].every(key => normalize(a[key]) === normalize(b[key]));
-async function records(userId: string, kind: string) {
-  const rows = await env.DB!.prepare('SELECT id, kind, data, revision FROM records WHERE user_id = ? AND kind = ? ORDER BY updated_at DESC').bind(userId, kind).all();
-  return rows.results.map((row: any) => ({ ...JSON.parse(row.data), id: row.id, kind: row.kind, revision: row.revision }));
-}
 async function callTool(name: string, args: unknown, userId: string) {
   if (name === 'get_next_role_profile') {
     z.object({}).strict().parse(args);
@@ -102,36 +62,8 @@ async function callTool(name: string, args: unknown, userId: string) {
     return content({ updated: results.filter(r=>r.outcome==='updated').length, skipped: results.filter(r=>['unchanged','already_has_letter'].includes(r.outcome)).length, failed: results.filter(r=>['conflict','not_found','error'].includes(r.outcome)).length, results }, results.some(r=>['conflict','not_found','error'].includes(r.outcome)));
   }
   if (name === 'add_next_role_jobs') {
-    const { jobs } = addSchema.parse(args); // Validate the entire batch before writing anything.
-    const existing = await records(userId, 'application');
-    const results: any[] = [];
-    for (const job of jobs) {
-      const sourceKey = canonicalSource(job.source);
-      const match = existing.find((item: any) => {
-        let sameSource = false;
-        try { sameSource = !!item.source && canonicalSource(item.source) === sourceKey; } catch { /* legacy source without a valid URL */ }
-        return sameSource || sameRole(item, job);
-      });
-      if (match) { results.push({ outcome: 'already_exists', id: match.id, company: match.company, role: match.role, status: match.status }); continue; }
-      // A deterministic, user-scoped key makes retries and concurrent imports of a source idempotent.
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([userId, sourceKey])));
-      const id = 'job_' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      const now = new Date().toISOString();
-      const data = { ...job, location: job.location ?? '', region: job.region ?? '', workMode: job.workMode ?? 'Unconfirmed', authorization: job.authorization ?? 'Unconfirmed', authNotes: job.authNotes ?? '', compensationNotes: job.compensationNotes ?? '', amount: job.amount ?? '', currency: job.currency ?? 'EUR', period: job.period ?? 'year', tags: [...new Set(job.tags ?? [])].join(', '), fit: job.fit ?? '', notes: job.notes ?? '', nextAction: job.nextAction || 'Review listing and tailor your application', status: 'To apply', appliedDate: '', followUp: '', cvId: '', letterId: '', addedBy: 'Assistant', discoveredAt: now };
-      try {
-        const inserted = await env.DB!.prepare('INSERT OR IGNORE INTO records (id,user_id,kind,data,revision,updated_at) VALUES (?,?,?,?,1,?)').bind(id, userId, 'application', JSON.stringify(data), now).run();
-        if (inserted.meta.changes) {
-          existing.push({ ...data, id, kind: 'application', revision: 1 });
-          results.push({ outcome: 'added', id, company: data.company, role: data.role, status: 'To apply' });
-        } else {
-          const current = (await records(userId, 'application')).find((item: any) => item.id === id);
-          results.push({ outcome: 'already_exists', id, status: current?.status, company: current?.company, role: current?.role });
-        }
-      } catch {
-        results.push({ outcome: 'error', company: job.company, role: job.role, source: job.source, message: 'Could not save this job. A retry is safe.' });
-      }
-    }
-    return content({ added: results.filter(r => r.outcome === 'added').length, existing: results.filter(r => r.outcome === 'already_exists').length, failed: results.filter(r => r.outcome === 'error').length, results, note: 'New jobs are ready in To apply. Existing stages and edits were preserved.' }, results.some(r => r.outcome === 'error'));
+    const summary = await importJobs(addSchema.parse(args), userId, 'mcp');
+    return content(summary, summary.failed > 0);
   }
   return content({ error: 'Unknown tool.' }, true);
 }

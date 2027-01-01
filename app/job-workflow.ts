@@ -26,6 +26,7 @@ export function listingUrl(source:unknown) {
 }
 export function matchesFilter(a:Job,f:string) {
   const text=[a.company,a.role,a.location,a.region,a.workMode,a.tags].join(' ').toLowerCase()
+  if(f==='Assistant')return a.addedBy==='Assistant'
   if(f==='Remote')return a.workMode==='Remote'
   if(f==='Europe' && a.region==='Switzerland')return true
   if(f==='Vue/Nuxt')return /vue|nuxt/.test(text)

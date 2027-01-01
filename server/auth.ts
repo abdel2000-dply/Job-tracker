@@ -26,11 +26,18 @@ async function limit(key:string,max:number,windowMs:number) {
 async function newSession(userId:string,kind:'web'|'api',age:number){const token=randomToken();await db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run(hashToken(token),userId,Date.now()+age,kind);return token;}
 export async function auth(req:Request,path:string,ip:string,secure:boolean,user:User|null){
  if(path==='/api/auth/me'&&req.method==='GET')return json({user});
+ if(path==='/api/auth/assistant-status'&&req.method==='GET'){
+  if(!user)return json({error:'Sign in required'},401);
+  const row=await db.prepare("SELECT MAX(expires) AS expires FROM sessions WHERE user_id=? AND kind='api' AND expires>?").get(user.userId,Date.now()) as {expires:number|null};
+  return json({active:!!row?.expires,expiresAt:row?.expires?new Date(row.expires).toISOString():null});
+ }
  if(req.method!=='POST')return json({error:'Method not allowed'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Invalid origin'},403);
  if(path==='/api/auth/logout'){const token=sessionToken(req);if(token)await db.prepare('DELETE FROM sessions WHERE token_hash=? AND kind=\'web\'').run(hashToken(token));return json({ok:true},200,{'Set-Cookie':cookie('',0,secure)});}
  if(path==='/api/auth/token'||path==='/api/auth/revoke-token'){
   if(!user)return json({error:'Sign in required'},401);
+  const expected=req.headers.get('X-Workspace-Id');
+  if(expected!==null&&expected!==user.userId)return json({error:'Workspace changed. Sign in again.'},409);
   await db.prepare("DELETE FROM sessions WHERE user_id=? AND kind='api'").run(user.userId);
   return path.endsWith('revoke-token')?json({ok:true}):json({token:await newSession(user.userId,'api',365*24*60*60*1000),expiresInDays:365});
  }

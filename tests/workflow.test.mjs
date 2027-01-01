@@ -55,3 +55,8 @@ test('exact work arrangement and eligibility filters never infer authorization',
   assert.equal(matchesDetails(job,'Remote','Sponsorship offered'),false)
   assert.equal(matchesDetails({...job,authorization:'Sponsorship offered'},'Remote','Sponsorship offered'),true)
 })
+
+test('assistant inbox filter only includes assistant-imported jobs',()=>{
+  assert.equal(matchesFilters({...job,addedBy:'Assistant'},['Assistant']),true)
+  assert.equal(matchesFilters({...job,company:'Assistant company'},['Assistant']),false)
+})

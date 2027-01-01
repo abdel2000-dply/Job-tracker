@@ -13,7 +13,7 @@ export default {
    // Rewrites may preserve the original path or provide a route through the query.
    const route=url.pathname==='/api/index'||url.pathname==='/api/index.ts'||url.pathname==='/api'
       ? url.searchParams.get('_route') : url.pathname;
-   if(!route||!(route==='/health'||route==='/mcp'||route==='/api/records'||route==='/api/files'||route.startsWith('/api/auth/')))return reply('Not found',404);
+   if(!route||!(route==='/health'||route==='/mcp'||route==='/api/records'||route==='/api/files'||route==='/api/imports'||route.startsWith('/api/auth/')))return reply('Not found',404);
    url.pathname=route;url.searchParams.delete('_route');
    const limit=route==='/api/files'?4*1024*1024+64*1024:400000;
    const method=request.method;
