@@ -55,3 +55,16 @@ test('exact work arrangement and eligibility filters never infer authorization',
   assert.equal(matchesDetails(job,'Remote','Sponsorship offered'),false)
   assert.equal(matchesDetails({...job,authorization:'Sponsorship offered'},'Remote','Sponsorship offered'),true)
 })
+
+
+test('eligibility is not presented as confirmed when authorization is required or uncertain',async()=>{
+ const {eligibilityTone}=await import('../app/job-workflow.ts');
+ assert.equal(eligibilityTone('Sponsorship offered'),'positive');
+ assert.equal(eligibilityTone('Already authorized'),'positive');
+ assert.equal(eligibilityTone('Sponsorship needed'),'warning');
+ assert.equal(eligibilityTone('Existing authorization required'),'warning');
+ assert.equal(eligibilityTone('Unconfirmed'),'uncertain');
+ assert.equal(eligibilityTone(undefined),'uncertain');
+ assert.equal(eligibilityTone('Remote contractor possible'),'neutral');
+ assert.equal(eligibilityTone('Not applicable'),'neutral');
+});
