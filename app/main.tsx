@@ -1,6 +1,6 @@
 import React,{lazy,Suspense,useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ArrowUpRight,ArrowRight,BriefcaseBusiness,CalendarDays,Files,LockKeyhole,Eye,EyeOff,Check} from 'lucide-react';
+import {ArrowUpRight,ArrowRight,LockKeyhole,Eye,EyeOff} from 'lucide-react';
 import './globals.css';
 
 const Workspace=lazy(()=>import('./workspace'));
@@ -11,32 +11,27 @@ function Brand(){
 }
 function AuthIntro(){
  return <aside className="auth-intro" aria-label="About Next Role">
-  <Brand/>
   <div className="auth-intro-content">
-   <h2>Make your next<br className="auth-title-break"/> move count<span>.</span></h2>
-   <p>Find the right opportunities, prepare your applications and stay on top of every follow-up.</p>
-   <div className="auth-workflow" aria-label="Your job search workflow">
-    <div className="auth-workflow-title"><span>Application workspace</span><span className="auth-workflow-mark" aria-hidden="true"><ArrowUpRight size={16}/></span></div>
-    <div className="auth-workflow-row"><span className="auth-workflow-icon"><BriefcaseBusiness size={19}/></span><div><strong>Discover opportunities</strong><small>Keep promising roles in one place.</small></div><Check className="auth-step-check" size={17} aria-hidden="true"/></div>
-    <div className="auth-workflow-row"><span className="auth-workflow-icon"><Files size={19}/></span><div><strong>Prepare your application</strong><small>Save tailored cover letters and CVs.</small></div></div>
-    <div className="auth-workflow-row"><span className="auth-workflow-icon"><CalendarDays size={19}/></span><div><strong>Follow up on time</strong><small>Know what needs your attention.</small></div></div>
-   </div>
+   <h2>Your next move,<br/> in focus.</h2>
+   <p>Track roles, prepare tailored applications and make every follow-up count.</p>
   </div>
-  <div className="auth-intro-foot"><LockKeyhole size={15}/> Your job search, in your private workspace.</div>
+  <div className="auth-workspace-preview" aria-label="Illustrative workspace preview">
+   <div className="auth-preview-header"><strong>nextrole.</strong><span>Workspace preview</span></div>
+   <div className="auth-preview-heading"><strong>Today</strong><small>Example applications</small></div>
+   <div className="auth-preview-row"><span className="auth-preview-logo" aria-hidden="true">N</span><div><strong>Frontend Developer</strong><small>Northstar Studio · Remote</small></div><span className="auth-preview-status">To apply</span></div>
+   <div className="auth-preview-row"><span className="auth-preview-logo" aria-hidden="true">M</span><div><strong>Full Stack Engineer</strong><small>Maple Systems · Remote</small></div><span className="auth-preview-status applied">Applied</span></div>
+   <div className="auth-preview-next"><small>Next action</small><strong>Review your cover letter</strong></div>
+  </div>
+  <p className="auth-intro-foot">Your job search, in your private workspace.</p>
  </aside>;
 }
 function AuthForm({busy,error,onModeChange,onSubmit}:{busy:boolean;error:string;onModeChange:()=>void;onSubmit:(e:React.FormEvent<HTMLFormElement>,signup:boolean)=>void}){
  const [signup,setSignup]=useState(false),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
  const changeMode=(create:boolean)=>{if(create===signup||busy)return;setSignup(create);setPassword('');setShowPassword(false);onModeChange()};
  return <main className="auth-layout">
-  <AuthIntro/>
   <div className="auth-form-side">
-   <div className="auth-mobile-brand"><Brand/></div>
+   <Brand/>
    <section className="auth-card" aria-labelledby="auth-title">
-    <div className="auth-mode" role="group" aria-label="Account action">
-     <button type="button" disabled={busy} aria-pressed={!signup} onClick={()=>changeMode(false)}>Sign in</button>
-     <button type="button" disabled={busy} aria-pressed={signup} onClick={()=>changeMode(true)}>Create account</button>
-    </div>
     <h1 id="auth-title">{signup?'Start your next chapter.':'Welcome back.'}</h1>
     <p>{signup?'Create your private job-search workspace.':'Sign in to continue your job search.'}</p>
     <form onSubmit={e=>onSubmit(e,signup)} aria-busy={busy}>
@@ -50,9 +45,11 @@ function AuthForm({busy,error,onModeChange,onSubmit}:{busy:boolean;error:string;
      {error&&<p className="error" role="alert">{error}</p>}
      <button className="primary auth-submit" disabled={busy} type="submit">{busy?'Please wait…':signup?'Create account':'Sign in'}{!busy&&<ArrowRight size={18} aria-hidden="true"/>}</button>
     </form>
+    <div className="auth-mode">{signup?'Already have an account?':'New to Next Role?'} <button type="button" disabled={busy} onClick={()=>changeMode(!signup)}>{signup?'Sign in':'Create account'}</button></div>
     <p className="auth-privacy"><LockKeyhole size={15} aria-hidden="true"/> Your applications and documents stay in your account.</p>
    </section>
   </div>
+  <AuthIntro/>
  </main>;
 }
 function Loading(){return <main className="auth-wrap auth-loading"><Brand/><p role="status">Loading your workspace…</p></main>}
