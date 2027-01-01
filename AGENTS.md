@@ -14,7 +14,7 @@ Next Role is a mobile-friendly, private, multi-user job-search workspace. Its pr
 ## Frontend design quality
 
 - Keep the editorial identity (warm ivory canvas, pine navigation, high-contrast neutral typography, restrained semantic colors). Avoid generic decorative badges, fake product metrics, repeated headings and excessive nested cards.
-- Authentication uses an independent full-height grid. Explicitly stretch both columns on desktop; do not inherit centering from the loading state. Below 800px show a single compact form with the brand, not a large promotional panel.
+- Authentication uses an independent full-height form-first grid with an inset pine panel and explicitly labeled illustrative workspace preview. Below 800px show only the compact form and brand. Keep the mode switch below the submit button and avoid inventing product metrics or exposing real records in the public preview.
 - Before releasing UI changes, inspect both login and registration at 320, 390, 768, 1024 and 1440 CSS pixels and a short desktop viewport. Check horizontal overflow, visible primary actions, keyboard focus, password toggle, validation/error/loading states and mobile safe areas. For the workspace, also check job list, detail drawer, tasks and bottom navigation.
 - Prefer the available React best-practices skill for component quality and independently reviewed real product references for design direction. Use reference patterns as inspiration, not pixel copies. Keep auth and workspace code split so the sign-in screen doesn't need the entire application bundle.
 - Browser-based visual QA is required for claims of visual verification: if a browser is unavailable, say so and distinguish source-based review and automated integration tests from real viewport testing.
